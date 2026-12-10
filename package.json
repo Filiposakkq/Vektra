@@ -1,12 +1,13 @@
 {
   "name": "vektra",
-  "version": "0.1.0",
+  "version": "0.4.0",
   "description": "Stockfish hints and game analysis for chess.com games and finished-game review",
   "scripts": {
     "predev": "node scripts/copy-engine.mjs",
     "dev": "vite",
     "prebuild": "node scripts/copy-engine.mjs",
     "build": "vite build",
+    "build:android-web": "node scripts/copy-engine.mjs && vite build --config android/web/vite.config.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "calibrate:strength": "vitest run --config vitest.calibration.config.ts",
@@ -16,7 +17,8 @@
     "e2e:analysis": "node tests/e2e/hints.e2e.mjs analysis",
     "e2e:settings": "node tests/e2e/hints.e2e.mjs settings",
     "openings": "node scripts/build-openings.mjs",
-    "e2e:full-engine": "node tests/e2e/fullEngine.e2e.mjs"
+    "e2e:full-engine": "node tests/e2e/fullEngine.e2e.mjs",
+    "release": "node scripts/release.mjs"
   },
   "repository": {
     "type": "git",

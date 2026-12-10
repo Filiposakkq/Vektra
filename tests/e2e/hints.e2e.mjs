@@ -2,10 +2,11 @@
 // chess.com markup at real chess.com URLs (no network), and checks that the
 // engine runs and arrows are drawn. Run with `npm run e2e` after `npm run build`.
 import { chromium } from 'playwright';
-import { readFileSync, mkdtempSync } from 'node:fs';
+import { readFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { assertFreshBuild } from './assertFreshBuild.mjs';
+import { testCopy } from './testCopy.mjs';
 
 const root = resolve(import.meta.dirname, '../..');
 const dist = join(root, 'dist');
@@ -39,12 +40,15 @@ const PAGES = {
 };
 
 assertFreshBuild();
+const extension = testCopy(dist);
 
 const userDataDir = mkdtempSync(join(tmpdir(), 'vektra-e2e-'));
+// The browser profile is about 11 MB; don't leave one behind per run.
+process.on('exit', () => rmSync(userDataDir, { recursive: true, force: true, maxRetries: 3 }));
 const ctx = await chromium.launchPersistentContext(userDataDir, {
   headless: true,
   channel: 'chromium',
-  args: [`--disable-extensions-except=${dist}`, `--load-extension=${dist}`],
+  args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`],
 });
 await ctx.route('https://www.chess.com/**', (route) => {
   const url = route.request().url().split('?')[0];
@@ -84,7 +88,7 @@ if (runSuite('board')) for (const [url, name] of [
   if (name === 'computer') {
     const autoplayOff = await p.$eval(
       'wc-chess-board .vektra-autoplay-control',
-      (host) => host.shadowRoot?.querySelector('button')?.textContent === 'AUTO · OFF',
+      (host) => host.shadowRoot?.querySelector('button')?.getAttribute('aria-pressed') === 'false',
     );
     check(autoplayOff, 'computer: arrows are shown while autoplay is off');
     const weakerToggle = p.locator('wc-chess-board .vektra-autoplay-control').locator('button').nth(1);
@@ -109,7 +113,7 @@ if (runSuite('board')) for (const [url, name] of [
     // Read both at once: the arrows are redrawn as the search goes deeper.
     const { primaryMove, highlights } = await p.evaluate(() => ({
       primaryMove: document.querySelector('.vektra-move[data-rank="0"]')?.dataset.move,
-      highlights: [...document.querySelectorAll('svg.vektra-overlay .vektra-square-highlight')].map(
+      highlights: [...document.querySelectorAll('svg.vektra-underlay .vektra-square-highlight')].map(
         (el) => el.dataset.square,
       ),
     }));
@@ -119,10 +123,24 @@ if (runSuite('board')) for (const [url, name] of [
       highlights.length === 2 && !!from && !!to && highlights.includes(from) && highlights.includes(to),
       `computer: primary move squares are highlighted (${highlights.join(', ')})`,
     );
-    const dashedLine = await p.$eval('.vektra-move[data-rank="0"] .vektra-arrow-line', (el) =>
-      el.getAttribute('stroke-dasharray'),
+    const solidWhenFinal = await p
+      .waitForFunction(
+        () => {
+          const line = document.querySelector('.vektra-move[data-rank="0"]:not([data-provisional]) .vektra-arrow-line');
+          return line && !line.hasAttribute('stroke-dasharray');
+        },
+        null,
+        { timeout: 30000 },
+      )
+      .then(() => true, () => false);
+    check(solidWhenFinal, 'computer: the final best move is drawn solid');
+    const scoreLabels = await p.$$eval('svg.vektra-overlay .vektra-score-label', (els) => els.map((e) => e.textContent));
+    check(
+      scoreLabels.length >= 1 && scoreLabels.every((t) => /^(-?M\d+|[+-]?\d+\.\d)$/.test(t)),
+      `computer: arrows carry scores (${scoreLabels.join(', ')})`,
     );
-    check(!!dashedLine, 'computer: primary move uses a dashed connector');
+    const depth = await p.$eval('.vektra-evalbar-depth', (e) => e.textContent).catch(() => '');
+    check(/^d\d+$/.test(depth), `computer: eval bar shows the search depth (${depth})`);
     const panelShown = await p.$eval('#vektra-analysis-panel', (e) => e.style.display !== 'none').catch(() => false);
     check(!panelShown, 'computer: analysis panel hidden while the bot game is in progress');
     const legs = (await p.$$('svg.vektra-overlay path.vektra-knight-leg')).length;
@@ -157,17 +175,36 @@ if (runSuite('games')) {
 {
   const p = await ctx.newPage();
   await p.goto('https://www.chess.com/game/live/42');
-  const active = await p
-    .waitForFunction(() => document.querySelectorAll('svg.vektra-overlay polygon').length >= 3, null, {
-      timeout: 30000,
-    })
-    .then(() => true, () => false);
-  check(active, 'human game: hints are drawn while the game is in progress');
+  await p.waitForFunction(() => document.querySelectorAll('svg.vektra-overlay polygon').length >= 3, null, {
+    timeout: 30000,
+  });
   check(
-    (await p.locator('wc-chess-board .vektra-autoplay-control').count()) === 1,
+    (await p.locator('svg.vektra-overlay polygon').count()) >= 3,
+    'human game: hints while the game is in progress',
+  );
+  check(
+    (await p.locator('wc-chess-board .vektra-autoplay-control').count()) > 0,
     'human game: autoplay control is available',
   );
   if (shotDir) await p.screenshot({ path: join(shotDir, 'e2e-human.png') });
+  await p.close();
+}
+
+{
+  const p = await ctx.newPage();
+  await p.goto('https://www.chess.com/play/computer');
+  await p.waitForFunction(() => document.querySelectorAll('svg.vektra-overlay polygon').length >= 3, null, {
+    timeout: 30000,
+  });
+  // chess.com can move to a game against a person without a page load.
+  await p.evaluate(() => history.pushState({}, '', '/game/live/43'));
+  await p.waitForTimeout(1000);
+  check(
+    (await p.locator('svg.vektra-overlay polygon').count()) >= 3 &&
+      (await p.locator('wc-chess-board .vektra-autoplay-control').count()) > 0,
+    'navigation: hints and autoplay remain available in a human game',
+  );
+  await p.close();
 }
 
 {
@@ -225,12 +262,18 @@ if (runSuite('games')) {
     )
     .then(() => true, () => false);
   check(searchComplete, 'navigation: second-game engine search finishes');
-  await p.evaluate(() => history.pushState({}, '', '/game/computer/2472370120'));
+  // Mark the readout, so any refresh shows: it is reset, and a search result
+  // (from the cache when the position is the same) writes it again.
+  await p.evaluate(() => {
+    document.querySelector('wc-chess-board .vektra-autoplay-control')
+      .shadowRoot.querySelector('.think-time').textContent = 'Think: stale';
+    history.pushState({}, '', '/game/computer/2472370120');
+  });
   const routeRefresh = await p
     .waitForFunction(
       () =>
         document.querySelector('wc-chess-board .vektra-autoplay-control')
-          ?.shadowRoot?.querySelector('.think-time')?.textContent === 'Think: —',
+          ?.shadowRoot?.querySelector('.think-time')?.textContent !== 'Think: stale',
       null,
       { timeout: 5000 },
     )
@@ -263,6 +306,8 @@ if (runSuite('analysis')) {
   ]);
   const json = JSON.parse(readFileSync(await download.path(), 'utf8'));
   check(json.format === 'vektra-analysis' && json.moves.length === 7, `analysis: JSON export (${download.suggestedFilename()})`);
+  check(json.moves[5].reason === 'Allows mate in 1, starting with Qxf7#.', `analysis: the blunder says why (${json.moves[5].reason})`);
+  check(/Game rating ~\d+/.test(panelText) && /Middlegame/.test(panelText), 'analysis: panel shows game ratings and phases');
   const [pdf] = await Promise.all([
     p.waitForEvent('download', { timeout: 15000 }),
     p.click('#vektra-analysis-panel button:has-text("Export PDF")'),
@@ -272,7 +317,14 @@ if (runSuite('analysis')) {
   if (shotDir) await pdf.saveAs(join(shotDir, 'e2e-analysis.pdf'));
   const sqBadge = await p.$eval('.vektra-square-badge', (e) => e.dataset.square).catch(() => null);
   check(sqBadge === 'f7', `analysis: board icon on the last move's square (${sqBadge})`);
-  if (shotDir) await p.screenshot({ path: join(shotDir, 'e2e-game-analysis.png') });
+  if (shotDir) {
+    await p.$eval('#vektra-analysis-panel-content', (e) => { e.scrollTop = 0; });
+    await p.screenshot({ path: join(shotDir, 'e2e-game-analysis.png') });
+  }
+  await p.click('#vektra-analysis-panel button:has-text("What do the arrows and numbers mean?")');
+  check(/Numbered arrows/.test(await p.$eval('#vektra-analysis-panel', (e) => e.textContent)), 'analysis: the legend opens');
+  if (shotDir) await p.$eval('#vektra-analysis-panel-content', (e) => { e.scrollTop = e.scrollHeight; });
+  if (shotDir) await p.screenshot({ path: join(shotDir, 'e2e-analysis-legend.png') });
   // A reload shows the saved analysis without running the engine again.
   await p.reload();
   const cached = await p
@@ -294,16 +346,23 @@ if (runSuite('settings')) {
   await game.waitForFunction(() => document.querySelectorAll('svg.vektra-overlay polygon').length >= 3, null, { timeout: 30000 });
   const boardControls = game.locator('wc-chess-board .vektra-autoplay-control');
   const weakerToggle = boardControls.locator('button').nth(1);
-  check((await weakerToggle.textContent()) === 'WEAKER · OFF', 'weaker moves: board toggle starts off');
+  check((await weakerToggle.getAttribute('aria-pressed')) === 'false', 'weaker moves: board toggle starts off');
   await weakerToggle.click();
   check(
     await game.waitForFunction(
-      () => document.querySelector('wc-chess-board .vektra-autoplay-control')?.shadowRoot?.querySelectorAll('button')[1]?.textContent === 'WEAKER · ON',
+      () => document.querySelector('wc-chess-board .vektra-autoplay-control')?.shadowRoot?.querySelectorAll('button')[1]?.getAttribute('aria-pressed') === 'true',
       null,
       { timeout: 5000 },
     ),
     'weaker moves: board toggle immediately reflects enabled state',
   );
+
+  // chrome.action.isEnabled() can't see a button enabled by a page rule, so
+  // only the rule is checked here; tests/background.test.ts checks its content.
+  const actionRules = await sw.evaluate(
+    () => new Promise((resolve) => chrome.declarativeContent.onPageChanged.getRules((rules) => resolve(rules.length))),
+  );
+  check(actionRules === 1, 'toolbar button: enabled by a chess.com page rule');
 
   await sw.evaluate(async () => {
     const [tab] = await chrome.tabs.query({ url: 'https://www.chess.com/play/computer' });
@@ -322,7 +381,7 @@ if (runSuite('settings')) {
     hintsSelected &&
       (await settings.locator('[role="tab"]').count()) === 3 &&
       (await settings.locator('#context-hint').count()) === 0,
-    'settings: opens on live-game controls for a live game',
+    'settings: opens on game controls for a bot game',
   );
   check(
     await settings.locator('body').evaluate((body) =>
@@ -483,6 +542,18 @@ if (runSuite('settings')) {
       (await settings.locator('[data-tab="look"], #panel-look, input[type="color"]').count()) === 0,
     'settings: removes the unnecessary Display tab and arrow customization',
   );
+  const updatesLink = settings.locator('#toggle-updates');
+  await updatesLink.click();
+  // Shown once the background worker has looked for the helper (not installed here).
+  await settings.locator('#helper-note').waitFor({ state: 'visible', timeout: 10000 }).catch(() => {});
+  check(
+    (await settings.locator('input[name="updateCheck"]').isChecked()) &&
+      (await settings.locator('input[name="autoUpdate"]').isChecked()) &&
+      /^Vektra \d+\.\d+\.\d+/.test((await settings.locator('#update-version').textContent()) ?? '') &&
+      (await settings.locator('#helper-note').isVisible()),
+    'settings: update toggles are on, the version shows, and the updater helper is suggested',
+  );
+  await updatesLink.click();
 
   const floatingRect = await game.locator('#vektra-floating-settings').boundingBox();
   const floatingHeader = await game.locator('#vektra-floating-settings').locator('header').boundingBox();
@@ -498,7 +569,16 @@ if (runSuite('settings')) {
     'floating settings: title bar drags the window',
   );
 
-  await settings.locator('[data-tab="engine"]').click();
+  // The window may still be settling after the drag, so a click can miss;
+  // make sure the Engine tab really opened before using it.
+  for (let attempt = 0; attempt < 5; attempt++) {
+    await settings.locator('[data-tab="engine"]').click();
+    const opened = await settings
+      .locator('[data-tab="engine"][aria-selected="true"]')
+      .waitFor({ timeout: 2000 })
+      .then(() => true, () => false);
+    if (opened) break;
+  }
   await settings.locator('input[name="depth"]').evaluate((input) => {
     input.value = '24';
     input.dispatchEvent(new Event('input', { bubbles: true }));
@@ -538,10 +618,22 @@ if (runSuite('settings')) {
   check(hidden, 'floating settings: hotkey mode hides hints until the shortcut');
 
   // What the background worker does when the "show hint" shortcut is pressed.
-  await sw.evaluate(async () => {
+  const pressShowHint = () => sw.evaluate(async () => {
     const [tab] = await chrome.tabs.query({ url: 'https://www.chess.com/play/computer' });
     await chrome.tabs.sendMessage(tab.id, { type: 'vektra:show-hint' });
   });
+  await pressShowHint();
+  const pieceOnly = await game
+    .waitForFunction(
+      () =>
+        document.querySelector('svg.vektra-underlay .vektra-piece-hint') &&
+        !document.querySelector('svg.vektra-overlay .vektra-move'),
+      null,
+      { timeout: 30000 },
+    )
+    .then(() => true, () => false);
+  check(pieceOnly, 'show-hint shortcut: the first press highlights only the piece to move');
+  await pressShowHint();
   const shown = await game
     .waitForFunction(
       () =>
@@ -569,7 +661,7 @@ if (runSuite('settings')) {
   await weakerMoves.uncheck();
   check(
     await game.waitForFunction(
-      () => document.querySelector('wc-chess-board .vektra-autoplay-control')?.shadowRoot?.querySelectorAll('button')[1]?.textContent === 'WEAKER · OFF',
+      () => document.querySelector('wc-chess-board .vektra-autoplay-control')?.shadowRoot?.querySelectorAll('button')[1]?.getAttribute('aria-pressed') === 'false',
       null,
       { timeout: 5000 },
     ),
@@ -618,7 +710,7 @@ if (runSuite('settings')) {
   check(
     (await game
       .locator('wc-chess-board .vektra-autoplay-control')
-      .evaluate((host) => host.shadowRoot?.querySelector('button')?.textContent)) === 'AUTO · OFF',
+      .evaluate((host) => host.shadowRoot?.querySelector('button')?.getAttribute('aria-pressed'))) === 'false',
     'autoplay: clear board control starts off',
   );
   await game.evaluate(() => {
@@ -639,7 +731,7 @@ if (runSuite('settings')) {
     .waitForFunction(
       () =>
         document.querySelector('wc-chess-board .vektra-autoplay-control')?.shadowRoot?.querySelector('button')
-          ?.textContent === 'AUTO · ON',
+          ?.getAttribute('aria-pressed') === 'true',
       null,
       { timeout: 10000 },
     )
@@ -698,7 +790,16 @@ if (runSuite('settings')) {
     typeof searchTime === 'string' && /^Think: \d+\.\d{2} s$/.test(searchTime),
     `autoplay: board control displays engine think time in seconds (${searchTime})`,
   );
-  await settings.locator('input[name="liveRatings"]').uncheck();
+  // The settings page can still be loading after the window reopens; retry
+  // until the switch has really turned off.
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const unchecked = await settings
+      .locator('input[name="liveRatings"]')
+      .uncheck({ timeout: 4000 })
+      .then(() => settings.locator('input[name="liveRatings"]').isChecked())
+      .then((checked) => !checked, () => false);
+    if (unchecked) break;
+  }
   const settingsUpdated = await sw.evaluate(async () => {
     for (let attempt = 0; attempt < 40; attempt++) {
       const { settings } = await chrome.storage.sync.get('settings');

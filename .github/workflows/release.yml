@@ -1,0 +1,94 @@
+name: Release
+
+# `npm run release -- 0.4.1` (scripts/release.mjs, docs/RELEASING.md) pushes a
+# tag like v0.4.1 to publish that version: the checks run, then the built extension and the
+# signed Android app are attached to a GitHub release as vektra-<version>.zip
+# and vektra-<version>.apk, each with a SHA-256 checksum. The updater helper
+# (public/updater), the popup's update check and the app's updater read them
+# from there.
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      # Only bot-only is released; main is the older version.
+      - name: Check the tag
+        run: |
+          version=$(jq -r .version package.json)
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match package.json version $version"
+            exit 1
+          fi
+          if ! git branch -r --contains "$GITHUB_SHA" | grep -qx '  origin/bot-only'; then
+            echo "::error::$GITHUB_REF_NAME is not on the bot-only branch"
+            exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+
+      - name: Install Chromium for the browser tests
+        run: npx playwright install --with-deps chromium
+      - name: Browser tests
+        run: xvfb-run -a npm run e2e
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      # Signed with the release key from the repository's secrets; Android
+      # only installs an update signed with the same key as the app.
+      - name: Android app
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          VEKTRA_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$VEKTRA_KEYSTORE_PASSWORD" ]; then
+            echo "::error::The ANDROID_KEYSTORE_BASE64 and ANDROID_KEYSTORE_PASSWORD secrets are missing"
+            exit 1
+          fi
+          export VEKTRA_KEYSTORE="$RUNNER_TEMP/vektra-release.jks"
+          echo "$KEYSTORE_BASE64" | base64 -d > "$VEKTRA_KEYSTORE"
+          npm run build:android-web
+          (cd android && bash ./gradlew --no-daemon testDebugUnitTest assembleRelease)
+          cp android/app/build/outputs/apk/release/app-release.apk "vektra-$VERSION.apk"
+          sha256sum "vektra-$VERSION.apk" > "vektra-$VERSION.apk.sha256"
+
+      # manifest.json at the top of the zip, so unzipping it over the Vektra
+      # folder updates it in place.
+      - name: Package
+        run: |
+          rm -f dist/vektra-build.json
+          (cd dist && zip -r -X "../vektra-$VERSION.zip" .)
+          sha256sum "vektra-$VERSION.zip" > "vektra-$VERSION.zip.sha256"
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        # The notes are this version's section of CHANGELOG.md (scripts/release.mjs).
+        run: |
+          node scripts/release.mjs notes "$VERSION" > release-notes.md
+          gh release create "$GITHUB_REF_NAME" "vektra-$VERSION.zip" "vektra-$VERSION.zip.sha256" \
+            "vektra-$VERSION.apk" "vektra-$VERSION.apk.sha256" \
+            --title "Vektra $VERSION" --notes-file release-notes.md

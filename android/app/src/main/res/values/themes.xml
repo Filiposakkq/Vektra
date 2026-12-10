@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Vektra's palette (Ui.kt): night walnut, bone text; the engine's blue tints switches and sliders. -->
+    <style name="Vektra" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:colorAccent">#2f6fe4</item>
+        <item name="android:colorPrimary">#1d1b19</item>
+        <item name="android:colorPrimaryDark">#1d1b19</item>
+        <item name="android:windowBackground">#1d1b19</item>
+        <item name="android:colorBackground">#1d1b19</item>
+        <item name="android:statusBarColor">#1d1b19</item>
+        <item name="android:navigationBarColor">#1d1b19</item>
+        <item name="android:textColorPrimary">#f2ede4</item>
+        <item name="android:textColorSecondary">#a39c93</item>
+    </style>
+</resources>
