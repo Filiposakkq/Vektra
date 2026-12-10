@@ -6,14 +6,12 @@ import org.junit.Test
 
 class BotGameGuardTest {
     @Test
-    fun `only Chess-com's bot-game screen counts`() {
-        assertTrue(BotGameGuard.isBotGame("com.chess", "com.chess.features.versusbots.game.BotGameActivityV2"))
-        // Live games, watched or played.
-        assertFalse(BotGameGuard.isBotGame("com.chess", "com.chess.realchess.ui.game.RealGameActivity"))
-        // Anything unknown, renamed or missing stays off.
-        assertFalse(BotGameGuard.isBotGame("com.chess", "com.chess.features.versusbots.game.BotGameActivityV3"))
-        assertFalse(BotGameGuard.isBotGame("com.chess", null))
-        assertFalse(BotGameGuard.isBotGame("com.example", "com.chess.features.versusbots.game.BotGameActivityV2"))
+    fun `Chess-com game screens use the package and an activity name`() {
+        assertTrue(BotGameGuard.isChessGame("com.chess", "com.chess.features.versusbots.game.BotGameActivityV2"))
+        assertTrue(BotGameGuard.isChessGame("com.chess", "com.chess.realchess.ui.game.RealGameActivity"))
+        assertTrue(BotGameGuard.isChessGame("com.chess", "com.chess.someNewGameActivity"))
+        assertFalse(BotGameGuard.isChessGame("com.chess", null))
+        assertFalse(BotGameGuard.isChessGame("com.example", "com.chess.realchess.ui.game.RealGameActivity"))
     }
 
     @Test

@@ -2,7 +2,7 @@ package com.vektra.app
 
 import java.util.concurrent.CopyOnWriteArrayList
 
-/** What Vektra read in a bot game. */
+/** What Vektra read in a Chess.com game. */
 data class GameReading(val board: BoardReading, val moves: VisibleMoves) {
     /** The position as far as the board and visible moves tell it: placement and side to move. */
     val fenStart get() = "${board.placement} ${moves.sideToMove ?: '?'}"
@@ -19,7 +19,7 @@ object PositionStore {
     var state: State = State.Off("Vektra's accessibility service isn't running.")
         private set
 
-    /** The last board read in a bot game, kept after Vektra turns off. */
+    /** The last board read in a Chess.com game, kept after Vektra turns off. */
     @Volatile
     var lastReading: GameReading? = null
         private set

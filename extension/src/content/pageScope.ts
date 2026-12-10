@@ -6,10 +6,8 @@ export type { PageKind } from '@core/hints/types';
 /**
  * Where Vektra is allowed to run.
  *
- * This build is limited to games against chess.com's bots. Hints, live
- * ratings and autoplay run only in bot games; games against people are
- * enabled only once they have finished, for review. Anything that can't be
- * confirmed as one of those stays inactive.
+ * Hints, live ratings and autoplay are enabled on supported chess.com game
+ * pages. Finished games use the same board scope and are available for review.
  *
  *  - game:      a game against the computer
  *  - analysis:  analysis board (/analysis)
@@ -31,9 +29,9 @@ export function classifyPath(pathname: string): PageKind {
   if (PLAY_COMPUTER.test(p) || SAVED_COMPUTER_GAME.test(p)) return 'game';
   if (/^\/analysis(\/|$)/.test(p)) return 'analysis';
   if (/^\/game\/review(\/|$)/.test(p)) return 'review';
-  // Games against people, in progress or finished.
-  if (/^\/play\/online(\/|$)/.test(p)) return 'archived';
-  if (/^\/(live|daily|game|variants|game-[^/]+)(\/|$)/.test(p)) return 'archived';
+  // Live, daily and normal online games, in progress or finished.
+  if (/^\/play\/online(\/|$)/.test(p)) return 'game';
+  if (/^\/(live|daily|game|variants|game-[^/]+)(\/|$)/.test(p)) return 'game';
   return 'none';
 }
 
@@ -50,19 +48,13 @@ export function hasGameResult(doc: ParentNode): boolean {
 }
 
 /**
- * Enable bot games, analysis and review. A game against a person is enabled
- * for review only once its move list shows a result; until then, and whenever
- * that can't be read, it stays inactive.
+ * Enable supported bot and normal games, plus analysis and review.
  */
 export function resolveScope(pathname: string, doc: ParentNode): Scope {
   const kind = classifyPath(pathname);
   switch (kind) {
     case 'game':
-      // The bot board is a second check, in case the page moves on to another
-      // game before its URL changes.
-      return PLAY_COMPUTER.test(pathname.toLowerCase()) && !queryFirst(doc, SELECTORS.botBoard)
-        ? { status: 'inactive', kind }
-        : { status: 'enabled', kind };
+      return { status: 'enabled', kind };
     case 'analysis':
     case 'review':
       return { status: 'enabled', kind };
@@ -75,5 +67,12 @@ export function resolveScope(pathname: string, doc: ParentNode): Scope {
 
 /** Whether the current bot game URL can represent a game in progress. */
 export function isLiveGamePath(pathname: string): boolean {
-  return PLAY_COMPUTER.test(pathname.toLowerCase().replace(/\/+$/, ''));
+  const p = pathname.toLowerCase().replace(/\/+$/, '');
+  return PLAY_COMPUTER.test(p) ||
+    /^\/play\/online(\/|$)/.test(p) ||
+    /^\/live(\/|$)/.test(p) ||
+    /^\/daily(\/|$)/.test(p) ||
+    /^\/game\/(live|daily|\d+)(\/|$)/.test(p) ||
+    /^\/game-[^/]+(\/|$)/.test(p) ||
+    /^\/variants\/[^/]+\/game(\/|$)/.test(p);
 }

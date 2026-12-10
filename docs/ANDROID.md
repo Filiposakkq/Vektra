@@ -53,22 +53,14 @@ release.
 | Strength, depth and hint settings | |
 | Review of finished games: accuracy, game rating, phase grades, reasons, legend | |
 
-## The bot-only rule
-
-The same rule as the extension: hints only in games against Chess.com's bots,
-and anything that can't be confirmed as one stays off.
+## The game rule
 
 - The app has no URL, but Android tells an accessibility service which screen
-  is in front. Bot games use `com.chess.features.versusbots.game.BotGameActivityV2`;
-  live games use `com.chess.realchess.ui.game.RealGameActivity` (seen while
-  watching a game).
-- The overlay turns on **only** for an allow-list of bot-game screens (today
-  just `BotGameActivityV2`) with a readable board. Every other screen (live,
-  daily, puzzles, lessons, anything new or renamed) keeps it off. If Chess.com
-  renames the bot screen, hints stop until Vektra is updated: the safe
-  direction.
-- Games against people are only reviewed once finished, loaded from
-  Chess.com's public game archive, never read from a game on screen.
+  is in front.
+- The overlay turns on for Chess.com game activities with a readable board.
+  Activity names are not allow-listed, so live and daily games continue to
+  work when Chess.com renames or adds an activity.
+- Games against people can be read while in progress and reviewed after they finish.
 - The accessibility service reads the screen only. It never taps, types or
   performs gestures (`canPerformGestures` off), so there is no autoplay path.
 

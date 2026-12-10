@@ -13,9 +13,9 @@ import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 
 /**
- * Reads the board in Chess.com bot games and shows hints over it (HintOverlay).
- * It turns off whenever Chess.com isn't in front or its screen isn't a bot
- * game, and it never taps, types or performs gestures.
+ * Reads the board in Chess.com games and shows hints over it (HintOverlay).
+ * It turns off whenever Chess.com isn't in front or no readable game board is
+ * present, and it never taps, types or performs gestures.
  */
 class VektraAccessibilityService : AccessibilityService() {
     private val handler = Handler(Looper.getMainLooper())
@@ -44,7 +44,7 @@ class VektraAccessibilityService : AccessibilityService() {
         PositionStore.serviceRunning = true
         overlay = HintOverlay(this).apply { onApplied = ::holdChecks }
         SettingsStore.addListener(settingsListener)
-        report(PositionStore.State.Off("Waiting for a Chess.com bot game."))
+        report(PositionStore.State.Off("Waiting for a Chess.com game."))
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
@@ -159,8 +159,8 @@ class VektraAccessibilityService : AccessibilityService() {
             report(PositionStore.State.Off("Chess.com isn't in front."))
             return
         }
-        if (!BotGameGuard.isBotGame(BotGameGuard.CHESS_PACKAGE, chessScreen)) {
-            report(PositionStore.State.Off("Not a bot game (Chess.com screen: ${chessScreen?.substringAfterLast('.') ?: "unknown"})."))
+        if (!BotGameGuard.isChessGame(BotGameGuard.CHESS_PACKAGE, chessScreen)) {
+            report(PositionStore.State.Off("Chess.com screen not recognized: ${chessScreen?.substringAfterLast('.') ?: "unknown"}"))
             return
         }
         val labels = ArrayList<ScreenLabel>()

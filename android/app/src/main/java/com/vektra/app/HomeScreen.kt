@@ -80,7 +80,7 @@ class HomeScreen(private val app: MainActivity) : MainActivity.Screen {
         card.addView(top)
         card.addView(ui.text(s.subtitle, 14f, Ui.MUTED).apply { setPadding(ui.dp(20), ui.dp(2), 0, 0) })
         if (s.ok) {
-            ui.switchRow(card, "Hints in bot games", null, SettingsStore.load(app).enabled) { on ->
+            ui.switchRow(card, "Hints in Chess.com games", null, SettingsStore.load(app).enabled) { on ->
                 SettingsStore.save(app, SettingsStore.load(app).copy(enabled = on))
                 renderStatus()
             }

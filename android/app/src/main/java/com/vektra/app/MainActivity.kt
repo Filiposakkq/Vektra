@@ -220,11 +220,11 @@ class MainActivity : Activity() {
         val settings = SettingsStore.load(this)
         val state = PositionStore.state
         return when {
-            !settings.enabled -> Status(true, "Hints are off", "Turn them on to see hints in bot games")
-            state is PositionStore.State.On -> Status(true, "In a bot game", "Hints show on your turn")
+            !settings.enabled -> Status(true, "Hints are off", "Turn them on to see hints in Chess.com games")
+            state is PositionStore.State.On -> Status(true, "In a game", "Hints show on your turn")
             state is PositionStore.State.Off && state.reason.startsWith("Coach game") ->
                 Status(true, "Coach game", "Chess.com shows its own hints here")
-            else -> Status(true, "Ready", "Open a bot game in Chess.com")
+            else -> Status(true, "Ready", "Open a game in Chess.com")
         }
     }
 

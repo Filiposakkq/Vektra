@@ -33,8 +33,8 @@
 <table>
   <tr>
     <td width="50%" valign="top">
-      <h3>🎯 Hints in bot games</h3>
-      The engine's best moves as arrows on the board on your turn, with scores; the bot's threat in red; an optional weaker move in violet; an eval bar. Only in games against Chess.com's bots.
+      <h3>🎯 Hints in Chess.com games</h3>
+      The engine's best moves as arrows on the board on your turn, with scores; the opponent's threat in red; an optional weaker move in violet; an eval bar.
     </td>
     <td width="50%" valign="top">
       <h3>⭐ Every move rated</h3>
@@ -48,7 +48,7 @@
     </td>
     <td valign="top">
       <h3>📱 A native Android app</h3>
-      Hints over the Chess.com app, your last bot game ready to analyse, any finished Chess.com game reviewed, and updates in one tap.
+      Hints over the Chess.com app, the last game ready to analyse, any finished Chess.com game reviewed, and updates in one tap.
     </td>
   </tr>
   <tr>
@@ -98,7 +98,7 @@ built: [docs/ANDROID.md](docs/ANDROID.md).
 | | |
 | --- | --- |
 | 🏠 **Home** | Whether Vektra is ready (and, when not, the one thing to fix), **Open Chess.com**, and **your last game** on a board at its final position, with its opening, ready to analyse. |
-| 🎯 **In bot games** | Best-move arrows with scores, the bot's threat, an optional weaker move, an eval strip, and a rating of each of your moves, drawn natively over Chess.com's board. |
+| 🎯 **In live games** | Best-move arrows with scores, the opponent's threat, an optional weaker move, an eval strip, and a rating of each of your moves, drawn natively over Chess.com's board. |
 | 📈 **Game review** | Your last bot game (Vektra records it, since Chess.com's archive has none) or any finished Chess.com game: the board with the move played, its badge and the better move, a move strip, swipes, each side's accuracy and game rating, a win-chance graph, the move's verdict, phases and ratings. **Line** shows the engine's best line. |
 | ⚙️ **Settings** | Arrows, scores, threats, weaker moves, your move ratings, strength (the full engine or an Elo), light mode, analysis depth. |
 | 🔄 **Updates** | *Update to …* on the home screen when a release is out; Android asks you to confirm. |

@@ -12,13 +12,13 @@ describe('classifyPath', () => {
     ['/analysis', 'analysis'],
     ['/analysis/game/live/123?tab=review', 'analysis'],
     ['/game/review/123', 'review'],
-    ['/game/live/123456', 'archived'],
-    ['/game/daily/987', 'archived'],
-    ['/play/online', 'archived'],
-    ['/play/online/new', 'archived'],
-    ['/live', 'archived'],
-    ['/game/123456', 'archived'],
-    ['/variants/chess960/game/1', 'archived'],
+    ['/game/live/123456', 'game'],
+    ['/game/daily/987', 'game'],
+    ['/play/online', 'game'],
+    ['/play/online/new', 'game'],
+    ['/live', 'game'],
+    ['/game/123456', 'game'],
+    ['/variants/chess960/game/1', 'game'],
     ['/play/computerx', 'none'],
     ['/home', 'none'],
     ['/puzzles', 'none'],
@@ -37,38 +37,38 @@ describe('resolveScope', () => {
     expect(resolveScope('/play/computer', document)).toEqual({ status: 'enabled', kind: 'game' });
   });
 
-  it('keeps /play/computer inactive without the bot board', () => {
+  it('enables /play/computer with a readable board', () => {
     document.body.innerHTML = '<wc-chess-board id="board-single"></wc-chess-board>';
-    expect(resolveScope('/play/computer', document).status).toBe('inactive');
+    expect(resolveScope('/play/computer', document).status).toBe('enabled');
   });
 
-  it('never enables a game against a person in progress', () => {
-    botBoard();
+  it('enables normal games in progress', () => {
+    document.body.innerHTML = '<wc-chess-board id="board-single"></wc-chess-board>';
     for (const p of ['/play/online', '/game/live/123', '/game/daily/123', '/game/123', '/live', '/variants/x']) {
-      expect(resolveScope(p, document).status).toBe('inactive');
+      expect(resolveScope(p, document).status).toBe('enabled');
     }
   });
 
-  it('does not treat the game-over modal alone as a finished game against a person', () => {
+  it('keeps normal games enabled even when no result row is present', () => {
     document.body.innerHTML = '<div class="game-over-modal-shell-content"></div>';
-    expect(resolveScope('/game/live/123', document).status).toBe('inactive');
-    expect(resolveScope('/play/online', document).status).toBe('inactive');
+    expect(resolveScope('/game/live/123', document).status).toBe('enabled');
+    expect(resolveScope('/play/online', document).status).toBe('enabled');
   });
 
-  it('enables finished games against people for review once a result shows', () => {
+  it('enables finished games against people for review', () => {
     document.body.innerHTML = RESULT_ROW;
-    expect(resolveScope('/game/live/123', document)).toEqual({ status: 'enabled', kind: 'archived' });
-    expect(resolveScope('/game/daily/123', document)).toEqual({ status: 'enabled', kind: 'archived' });
-    expect(resolveScope('/play/online', document)).toEqual({ status: 'enabled', kind: 'archived' });
+    expect(resolveScope('/game/live/123', document)).toEqual({ status: 'enabled', kind: 'game' });
+    expect(resolveScope('/game/daily/123', document)).toEqual({ status: 'enabled', kind: 'game' });
+    expect(resolveScope('/play/online', document)).toEqual({ status: 'enabled', kind: 'game' });
   });
 
   it('is inactive elsewhere', () => {
     expect(resolveScope('/home', document).status).toBe('inactive');
   });
 
-  it('treats only /play/computer as a bot game in progress', () => {
+  it('recognizes bot and normal game URLs as live', () => {
     expect(isLiveGamePath('/play/computer')).toBe(true);
     expect(isLiveGamePath('/game/computer/123')).toBe(false);
-    expect(isLiveGamePath('/play/online')).toBe(false);
+    expect(isLiveGamePath('/play/online')).toBe(true);
   });
 });

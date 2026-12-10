@@ -125,7 +125,7 @@ class HintOverlay(private val context: Context) {
             handler.post { painter?.show(frame) }
         }
 
-        /** The bot game so far, kept for "Review your last bot game". */
+        /** The game so far, kept for review after it finishes. */
         @JavascriptInterface
         fun game(json: String) = LastGame.save(context, json)
 

@@ -1,8 +1,7 @@
 import type { PageProblem } from '../shared/pageHealth';
 import { findBoard, placementToFenBoard, readPlacement } from './boardDom';
 import { readBoardState } from './boardReader';
-import { classifyPath, hasGameResult, isLiveGamePath } from './pageScope';
-import { SELECTORS, queryFirst } from './selectors';
+import { classifyPath, hasGameResult } from './pageScope';
 
 const START_BOARD = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR';
 
@@ -17,7 +16,6 @@ export function checkPage(pathname: string, doc: Document = document): PageProbl
   const board = findBoard(doc);
   if (!board) return ['board'];
   const problems: PageProblem[] = [];
-  if (isLiveGamePath(pathname) && !queryFirst(doc, SELECTORS.botBoard)) problems.push('botBoard');
   const placement = readPlacement(board);
   if (placement.size === 0) return [...problems, 'pieces'];
   // A game that has moved on from the start must have moves to read. The

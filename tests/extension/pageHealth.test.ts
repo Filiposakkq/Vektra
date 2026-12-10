@@ -20,9 +20,9 @@ describe('checkPage', () => {
     expect(checkPage('/analysis')).toEqual(['board']);
   });
 
-  it('reports a bot game whose board is not the bot board', () => {
+  it('reads normal live boards through the same board selector', () => {
     load('game-live-board', 'game-live-movelist');
-    expect(checkPage('/play/computer')).toContain('botBoard');
+    expect(checkPage('/play/computer')).not.toContain('botBoard');
   });
 
   it('reports a board without readable pieces', () => {
@@ -40,10 +40,10 @@ describe('checkPage', () => {
     expect(checkPage('/analysis')).toEqual([]);
   });
 
-  it('checks nothing off board pages or in games against people still going', () => {
+  it('checks nothing off board pages and reports missing boards in live games', () => {
     document.body.innerHTML = '';
     expect(checkPage('/home')).toEqual([]);
-    expect(checkPage('/game/live/123')).toEqual([]);
+    expect(checkPage('/game/live/123')).toEqual(['board']);
   });
 
   it('turns the first problem into a warning', () => {
