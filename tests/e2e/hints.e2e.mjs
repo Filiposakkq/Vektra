@@ -175,15 +175,16 @@ if (runSuite('games')) {
 {
   const p = await ctx.newPage();
   await p.goto('https://www.chess.com/game/live/42');
-  // Long enough for the engine to have drawn arrows if the page were enabled.
-  await p.waitForTimeout(5000);
+  await p.waitForFunction(() => document.querySelectorAll('svg.vektra-overlay polygon').length >= 3, null, {
+    timeout: 30000,
+  });
   check(
-    (await p.locator('svg.vektra-overlay polygon').count()) === 0,
-    'human game: no hints while the game is in progress',
+    (await p.locator('svg.vektra-overlay polygon').count()) >= 3,
+    'human game: hints while the game is in progress',
   );
   check(
-    (await p.locator('wc-chess-board .vektra-autoplay-control').count()) === 0,
-    'human game: no autoplay control',
+    (await p.locator('wc-chess-board .vektra-autoplay-control').count()) > 0,
+    'human game: autoplay control is available',
   );
   if (shotDir) await p.screenshot({ path: join(shotDir, 'e2e-human.png') });
   await p.close();
@@ -197,16 +198,12 @@ if (runSuite('games')) {
   });
   // chess.com can move to a game against a person without a page load.
   await p.evaluate(() => history.pushState({}, '', '/game/live/43'));
-  const cleared = await p
-    .waitForFunction(
-      () =>
-        document.querySelectorAll('svg.vektra-overlay polygon').length === 0 &&
-        !document.querySelector('wc-chess-board .vektra-autoplay-control'),
-      null,
-      { timeout: 5000 },
-    )
-    .then(() => true, () => false);
-  check(cleared, 'navigation: leaving a bot game for a human game removes hints and autoplay');
+  await p.waitForTimeout(1000);
+  check(
+    (await p.locator('svg.vektra-overlay polygon').count()) >= 3 &&
+      (await p.locator('wc-chess-board .vektra-autoplay-control').count()) > 0,
+    'navigation: hints and autoplay remain available in a human game',
+  );
   await p.close();
 }
 

@@ -2,10 +2,11 @@
 
 Status: all five milestones done. v0.3.0 (2026-11-03) was the first release
 with the app; v0.4.0 rebuilt it as a fully native, modern app (see
-[Screens](#screens)). In Chess.com bot games the app shows the engine's best
-moves as arrows over the board on the user's turn, with scores, the bot's
-threat, an optional weaker move, an eval strip and a rating of each of the
-user's moves; it analyses the last bot game and any finished Chess.com game.
+[Screens](#screens)). In supported Chess.com games the app shows the engine's
+best moves as arrows over the board on the user's turn, with scores, the
+opponent's threat, an optional weaker move, an eval strip and a rating of each
+of the user's moves; it analyses the last bot game and any finished Chess.com
+game.
 What changed in each version: [CHANGELOG.md](../CHANGELOG.md). This started as
 the plan agreed on 2026-11-01, after checking what the Chess.com Android app
 exposes; the milestones below keep that history.
@@ -39,10 +40,9 @@ first). `adb logcat -s Vektra:I` shows what it reads.
 
 ## Goal
 
-An Android app that shows Vektra's hints as an overlay on the Chess.com app
-during **bot games only**, and reviews finished games. It shares its rules
-with the extension, so a change to ratings or hints reaches both in the same
-release.
+An Android app that shows Vektra's hints as an overlay on supported Chess.com
+game screens and reviews finished games. It shares its rules with the extension,
+so a change to ratings or hints reaches both in the same release.
 
 | Kept | Dropped |
 | --- | --- |
@@ -60,7 +60,8 @@ release.
 - The overlay turns on for Chess.com game activities with a readable board.
   Activity names are not allow-listed, so live and daily games continue to
   work when Chess.com renames or adds an activity.
-- Games against people can be read while in progress and reviewed after they finish.
+- Games against people can be read while in progress and reviewed after they
+  finish.
 - The accessibility service reads the screen only. It never taps, types or
   performs gestures (`canPerformGestures` off), so there is no autoplay path.
 
@@ -91,12 +92,13 @@ Checked on a Redmi Note 12 Pro 5G, Android 14, Chess.com app 4.10.23 (Czech).
 A Kotlin app with a small native shell around the shared TypeScript core.
 
 1. **Accessibility service.** Watches which Chess.com screen is in front
-   (window state events) and, on an allowed bot screen, reads the square
+   (window state events) and, on a supported game screen, reads the square
    labels into a board position and the move list into the game's moves.
 2. **Overlay.** An accessibility overlay window (no separate "draw over other
    apps" permission) draws the arrows, scores, threat arrow, eval bar and
    rating badges on the square positions, plus a small Vektra button for
-   settings. It is cleared the moment the screen stops being a bot game.
+   settings. It is cleared when the screen no longer shows a readable game
+   board.
 3. **Shared core in a WebView.** A hidden WebView runs a bundle built from
    `core/`: replaying moves, building engine requests, choosing and scoring
    arrows, weaker moves, live ratings and full-game analysis (`core/hints/`,
@@ -292,20 +294,21 @@ hidden pages, for the chess logic and Stockfish.
 
 ## Risks and open questions
 
-- Chess.com can rename screens or change labels; Vektra then stays off until
-  updated (the bot check fails closed).
-- Phone performance and battery: one engine, light defaults, nothing runs
-  outside bot games.
+- Chess.com can change screens or labels; Vektra may stop recognizing a board
+  until updated.
+- Phone performance and battery: one engine, light defaults, board monitoring
+  only on supported Chess.com game screens.
 - Xiaomi and other vendors stop background services to save battery; the
   accessibility service may need to be exempted.
 - Promotions, castling and en passant from labels alone: the move list fills
   these in, as in the extension.
 - Same rules as the extension: no autoplay, no data collection, no
-  detection evasion, no live-game hints.
+  detection evasion. Live-game engine assistance may be restricted by
+  Chess.com or event rules; follow the rules that apply.
 
 ## Still to check, and ideas
 
-As of v0.4.0 (2026-11-03). Checking needs the phone; screens can be opened
+As of v0.5.0 (2026-12-10). Checking needs the phone; screens can be opened
 over USB (see [Screens](#screens)), but taps can't be sent.
 
 **Not yet seen on the phone**

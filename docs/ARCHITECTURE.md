@@ -13,11 +13,10 @@ extension and never uses `chrome.*`. Tests import the core as `@core/...` and
 the extension as `@ext/...` (aliases in `tsconfig.json`, `vite.config.ts` and
 `vitest.config.ts`).
 
-The extension's content script runs on Chess.com pages and decides whether the
-current page is a bot game, a finished game, a review or the analysis board
-before attaching features (`extension/src/content/pageScope.ts`). Hints, live
-ratings and autoplay run only in games against Chess.com's bots; games against
-people open for analysis only once they have finished.
+The extension's content script runs on Chess.com pages and classifies supported
+game pages, reviews and analysis boards before attaching features
+(`extension/src/content/pageScope.ts`). Hints, live ratings and optional
+autoplay are available on supported game pages with a readable board.
 
 ## Runtime boundaries (extension)
 

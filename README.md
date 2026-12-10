@@ -54,7 +54,7 @@
   <tr>
     <td valign="top">
       <h3>🛡️ Safe by design</h3>
-      Off in games against people while they're played, in coach games, lessons and puzzles. Nothing about you is sent anywhere; Stockfish runs on your device.
+      Coach games, lessons and puzzles stay off. Use live-game assistance only where the rules allow it. Nothing about you is sent anywhere; Stockfish runs on your device.
     </td>
     <td valign="top">
       <h3>🔄 Always up to date</h3>
@@ -91,7 +91,7 @@ guarantees of playing strength, or a substitute for your own review.
 <img src="docs/images/vektra-logo.svg" width="56" align="right" alt="">
 
 A native Android app (Android 8 or later) that shows Vektra's hints **over the
-Chess.com app** in bot games, and analyses your games. It reads the screen
+Chess.com app** during supported games, and analyses your games. It reads the screen
 through Android's accessibility service; it never taps or types. How it's
 built: [docs/ANDROID.md](docs/ANDROID.md).
 
@@ -103,11 +103,13 @@ built: [docs/ANDROID.md](docs/ANDROID.md).
 | ⚙️ **Settings** | Arrows, scores, threats, weaker moves, your move ratings, strength (the full engine or an Elo), light mode, analysis depth. |
 | 🔄 **Updates** | *Update to …* on the home screen when a release is out; Android asks you to confirm. |
 
-**Where it works.** Only in **games against Chess.com's bots**. It stays off in
-games against people, in coach games (Chess.com shows its own hints there),
-lessons, puzzles and every other screen. Only the Chess.com app in **Czech or
-English** is supported (English not yet tried on a device): Vektra reads the
-board from the app's labels, which follow its language.
+**Where it works.** In supported Chess.com game screens with a readable board,
+including games against bots and people. It stays off in coach games (Chess.com
+shows its own hints there), lessons, puzzles and other screens without a
+readable game board. Only the Chess.com app in **Czech or English** is supported
+(English not yet tried on a device): Vektra reads the board from the app's
+labels, which follow its language. Follow Chess.com's and event organizers'
+rules; engine assistance may be prohibited in live games.
 
 ### Install
 
@@ -145,9 +147,9 @@ keep your settings.
 
 ## Chrome extension
 
-The extension shows the same hints on Chess.com in Chrome and other
-Chromium browsers (Brave, Edge), adds the game analysis panel, and has
-optional autoplay in bot games (off by default).
+The extension shows the same hints on supported Chess.com game pages in Chrome
+and other Chromium browsers (Brave, Edge), adds the game analysis panel, and
+has optional autoplay (off by default).
 
 
 ### Install
@@ -167,7 +169,7 @@ yourself:
    evaluation bar, and controls for autoplay and weaker alternatives. With
    autoplay off, an eligible weaker alternative is shown as a dim violet second
    arrow while the best move stays visible. If autoplay selects that
-   alternative, it is shown in violet. Hints in bot games appear only on the bottom-side player's turn.
+   alternative, it is shown in violet. Hints appear only on your turn.
    When live ratings are enabled, your moves receive estimated classifications;
    hover a badge for details.
 
@@ -340,7 +342,7 @@ options are grouped under clearly labeled expandable sections.
 - **Engine connection**: if the connection to the engine drops while a search
   is waiting (the engine page restarted or its worker crashed), Vektra
   reconnects once and sends the search again before reporting an error.
-- **Autoplay**: off by default and available only in games against bots. The
+- **Autoplay**: off by default. The
   board control in the top-left corner has Autoplay and Weaker moves switches
   and a Details section with the chosen move, engine think time and the
   delay before it is played, which stay until the next pick, plus your last
@@ -416,23 +418,19 @@ For module responsibilities and runtime flow, see
 
 ## Where Vektra runs
 
-This branch is limited to games against Chess.com's bots. The rules live in
-`extension/src/content/pageScope.ts`:
+The page scope rules live in `extension/src/content/pageScope.ts`:
 
 | Page | Behavior |
 | --- | --- |
-| `/play/computer` with the bot board (`#board-play-computer`) | Game: hints, live ratings, autoplay |
-| `/game/computer/<id>` | Game (a saved bot game) |
+| `/play/computer`, `/game/computer/<id>` | Game: hints, live ratings, optional autoplay |
+| `/play/online`, `/game/live/<id>`, `/game/daily/<id>`, `/game/<id>`, `/live`, `/daily`, `/variants` | Game: hints, live ratings, optional autoplay when the board is readable |
 | `/analysis`, `/game/review` | Analysis and review |
-| `/play/online`, `/game/live/<id>`, `/game/daily/<id>`, `/game/<id>`, `/live`, `/daily`, `/variants` | Inactive until the move list shows a result, then review only |
 | Anything else | Inactive |
 
-Anything that can't be confirmed as a bot game or a finished game stays
-inactive: the game-over modal alone doesn't unlock a game against a person,
-and `/play/computer` without the bot board stays off. The scope is checked
-again on every URL change, board change and before each autoplay move. If
-Chess.com renames the bot board, hints stop in bot games until
-`SELECTORS.botBoard` is updated.
+The scope is checked again on every URL change, board change and before each
+autoplay move. Only supported Chess.com game pages with readable boards expose
+live features; coach games, lessons and puzzles remain off. Check the rules
+that apply to your game before using engine assistance or autoplay.
 
 ## How the position is read
 

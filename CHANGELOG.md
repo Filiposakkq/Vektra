@@ -21,9 +21,11 @@ Every Vektra release, newest first: the Chrome extension and the Android app shi
 
 ## Unreleased
 
-> One line about what this release is for.
+> **Normal Chess.com games.** Live hints and move ratings now work in supported games against people as well as bots.
 
 ### ✨ New
+
+- **Normal game support.** Vektra can now show hints and move ratings during supported live and daily Chess.com games; extension autoplay remains off by default.
 
 ### 🎨 Improved
 

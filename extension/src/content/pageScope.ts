@@ -9,7 +9,7 @@ export type { PageKind } from '@core/hints/types';
  * Hints, live ratings and autoplay are enabled on supported chess.com game
  * pages. Finished games use the same board scope and are available for review.
  *
- *  - game:      a game against the computer
+ *  - game:      a supported Chess.com game
  *  - analysis:  analysis board (/analysis)
  *  - review:    game review (/game/review)
  *  - archived:  a finished game against a person (review behavior)
@@ -65,7 +65,7 @@ export function resolveScope(pathname: string, doc: ParentNode): Scope {
   }
 }
 
-/** Whether the current bot game URL can represent a game in progress. */
+/** Whether the current supported game URL can represent a game in progress. */
 export function isLiveGamePath(pathname: string): boolean {
   const p = pathname.toLowerCase().replace(/\/+$/, '');
   return PLAY_COMPUTER.test(p) ||
